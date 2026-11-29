@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#155e75">
+  <meta name="description" content="Search Assamese and English words with meanings and grammatical information.">
+  <title>Assamese Dictionary | bidyutscreations</title>
+  <style>
+    :root { color-scheme: light; --ink:#17212b; --muted:#64748b; --line:#dbe4ea; --paper:#f5f8fa; --brand:#155e75; --brand2:#0e7490; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,"Noto Sans Assamese","Nirmala UI",sans-serif; }
+    header { background:linear-gradient(125deg,#164e63,#0e7490); color:white; padding:34px 18px 30px; }
+    .wrap { width:min(100% - 28px,900px); margin:auto; }
+    .topline { font-size:12px; letter-spacing:.12em; text-transform:uppercase; opacity:.82; }
+    h1 { margin:9px 0 5px; font-size:clamp(26px,5vw,38px); }
+    header p { margin:0; opacity:.9; }
+    main { padding:22px 0 42px; }
+    .panel { background:white; border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 8px 24px #0f172a0a; }
+    .searchrow { display:flex; gap:9px; margin-top:12px; }
+    input,select,button { font:inherit; }
+    input { min-width:0; flex:1; border:1px solid #bdcbd5; border-radius:10px; padding:14px 13px; font-size:17px; outline:none; }
+    input:focus,select:focus { border-color:var(--brand2); box-shadow:0 0 0 3px #0e749022; }
+    select { border:1px solid #bdcbd5; border-radius:10px; padding:10px; background:white; }
+    button { border:0; border-radius:10px; background:var(--brand); color:white; padding:0 18px; cursor:pointer; font-weight:650; }
+    button:hover { background:#0e4b60; }
+    .filters { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
+    .hint,.status,.meta { color:var(--muted); font-size:13px; }
+    .status { margin:13px 2px 0; min-height:20px; }
+    .results { display:grid; gap:12px; margin-top:16px; }
+    .entry { background:white; border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .word { font-size:25px; font-weight:750; line-height:1.35; }
+    .english { margin-top:3px; color:#0e7490; font-weight:600; }
+    .meaning { margin-top:12px; line-height:1.65; white-space:pre-wrap; }
+    .meaning.assamese { font-family:"Noto Sans Assamese","Nirmala UI",system-ui,sans-serif; }
+    .tags { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+    .tag { font-size:12px; border-radius:999px; padding:5px 9px; background:#eaf3f6; color:#285567; }
+    .empty { text-align:center; padding:34px 14px; color:var(--muted); background:white; border:1px dashed var(--line); border-radius:14px; }
+    footer { text-align:center; color:var(--muted); font-size:12px; padding:22px 12px 30px; }
+    @media(max-width:600px) { .searchrow { flex-direction:column; } button { padding:13px; } .filters select { flex:1; } .panel { padding:14px; } }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="topline">bidyutscreations presents</div>
+    <h1>অসমীয়া অভিধান</h1>
+    <p>Assamese–English Dictionary</p>
+  </div>
+</header>
+<main class="wrap">
+  <section class="panel" aria-label="Dictionary search">
+    <label for="query"><strong>Search a word / শব্দ বিচাৰক</strong></label>
+    <div class="searchrow">
+      <input id="query" type="search" placeholder="অসমীয়া বা English শব্দ লিখক..." autocomplete="off">
+      <button id="searchBtn" type="button">Search</button>
+    </div>
+    <div class="filters">
+      <select id="mode" aria-label="Search language">
+        <option value="all">All fields / সকলো</option>
+        <option value="as">Assamese word / অসমীয়া শব্দ</option>
+        <option value="en">English word / ইংৰাজী শব্দ</option>
+        <option value="meaning">Meanings / অৰ্থ</option>
+      </select>
+      <span class="hint">Search starts after you type at least 2 characters.</span>
+    </div>
+    <div id="status" class="status" role="status">Loading dictionary…</div>
+  </section>
+  <section id="results" class="results" aria-live="polite"></section>
+</main>
+<footer>
+  Dictionary data extracted from the supplied XOBDO SQLite database. Meanings and spellings are shown as recorded in that source.
+  <br>Created by Bidyut Kalita · bidyutscreations
+</footer>
+<script>
+(() => {
+  const input = document.getElementById('query');
+  const mode = document.getElementById('mode');
+  const results = document.getElementById('results');
+  const status = document.getElementById('status');
+  const button = document.getElementById('searchBtn');
+  let entries = [];
+  let timer;
+
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[ch]));
+
+  function render(list, total) {
+    results.innerHTML = '';
+    if (!list.length) {
+      results.innerHTML = '<div class="empty">No matching entries found. Try another spelling or search mode.</div>';
+      status.textContent = total === 0 ? 'No results.' : '';
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    list.forEach(item => {
+      const card = document.createElement('article');
+      card.className = 'entry';
+      const english = (item.english_words || []).join(', ');
+      const tags = [
+        item.part_of_speech ? `<span class="tag">${esc(item.part_of_speech)}</span>` : '',
+        item.part_of_speech_assamese ? `<span class="tag">${esc(item.part_of_speech_assamese)}</span>` : ''
+      ].join('');
+      card.innerHTML = `
+        <div class="word">${esc(item.assamese)}</div>
+        ${english ? `<div class="english">${esc(english)}</div>` : ''}
+        ${item.meaning_assamese ? `<div class="meaning assamese">${esc(item.meaning_assamese)}</div>` : ''}
+        ${item.meaning ? `<div class="meaning">${esc(item.meaning)}</div>` : ''}
+        ${tags ? `<div class="tags">${tags}</div>` : ''}`;
+      fragment.appendChild(card);
+    });
+    results.appendChild(fragment);
+    status.textContent = `Showing ${list.length} of ${total.toLocaleString()} matching dictionary records.`;
+  }
+
+  function search() {
+    const q = input.value.trim().toLocaleLowerCase();
+    if (q.length < 2) {
+      results.innerHTML = '';
+      status.textContent = entries.length
+        ? `Dictionary ready · ${entries.length.toLocaleString()} records. Enter at least 2 characters.`
+        : 'Loading dictionary…';
+      return;
+    }
+    const selected = mode.value;
+    const matches = [];
+    for (const item of entries) {
+      const as = (item.assamese || '').toLocaleLowerCase();
+      const en = (item.english_words || []).join(' ').toLocaleLowerCase();
+      const m = (item.meaning || '').toLocaleLowerCase();
+      const ma = (item.meaning_assamese || '').toLocaleLowerCase();
+      const found = selected === 'as' ? as.includes(q)
+        : selected === 'en' ? en.includes(q)
+        : selected === 'meaning' ? (m.includes(q) || ma.includes(q))
+        : (as.includes(q) || en.includes(q) || m.includes(q) || ma.includes(q));
+      if (found) matches.push(item);
+      if (matches.length >= 60) break;
+    }
+    render(matches, matches.length);
+  }
+
+  async function init() {
+    try {
+      const response = await fetch('./data/assamese-dictionary.json');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      entries = await response.json();
+      status.textContent = `Dictionary ready · ${entries.length.toLocaleString()} records.`;
+    } catch (error) {
+      status.textContent = 'Could not load the dictionary data. Check that the data folder is uploaded beside index.html.';
+      console.error(error);
+    }
+  }
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 220); });
+  mode.addEventListener('change', search);
+  button.addEventListener('click', search);
+  input.addEventListener('keydown', event => { if (event.key === 'Enter') search(); });
+  init();
+})();
+</script>
+</body>
+</html>
