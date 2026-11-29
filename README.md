@@ -29,3 +29,11 @@ The website loads the JSON file in the browser. Search results are limited to 60
 ## Data note
 
 The dictionary records and wording are extracted from the supplied XOBDO SQLite database. The website does not independently verify or rewrite source meanings. The current extracted data has 53,244 word-to-meaning records and 48,374 unique Assamese headwords.
+
+## Acknowledgements & Data Source
+
+We gratefully acknowledge XOBDO.org, which provided the dictionary data used in this project.
+
+The vocabulary, meanings and explanations were extracted from an XOBDO SQLite database and incorporated into this searchable dictionary.
+
+Website development and presentation: Bidyut Kalita (@bidyutk9).
